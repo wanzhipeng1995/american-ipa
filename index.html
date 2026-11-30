@@ -99,7 +99,7 @@ button:focus-visible{outline:2px solid var(--vowel);outline-offset:2px}
 @keyframes pop{to{opacity:0;scale:1.6}}
 .fmsg{position:absolute;left:12px;right:12px;bottom:12px;z-index:2;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 6px 24px rgba(0,0,0,.12)}
 .fmsg p{margin:0 0 8px}
-.spk.sm{width:30px;height:30px;vertical-align:middle}.spk.sm svg{width:15px;height:15px}
+.spk.sm{width:30px;height:30px;vertical-align:middle;display:inline-grid;margin:0 2px}.spk.sm svg{width:15px;height:15px}
 .spk.big{width:68px;height:68px;flex:none}.spk.big svg{width:30px;height:30px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chipspk{width:auto!important;height:auto!important;border-radius:999px!important;padding:6px 12px!important;display:inline-flex;gap:6px;align-items:center;font-size:1.1rem;font-weight:600}
@@ -486,7 +486,7 @@ function earGame(){
     $('#gBody').onclick=null;const pct=Math.round(S.ok/N*100);
     const rows=Object.entries(S.stat).sort((a,b)=>a[1].ok/a[1].n-b[1].ok/b[1].n);
     const weak=rows.filter(r=>r[1].ok<r[1].n);
-    gFinish('ear',pct,`<p class="tip">12 题答对 ${S.ok} 题。</p>${weak.length?`<p class="gq">最容易混的是 <span class="ipa">${weak[0][0]}</span></p>`:'<p class="tip">一组都没听错，耳朵很灵！</p>'}
+    gFinish('ear',pct,`<p class="tip">12 题答对 ${S.ok} 题。</p>${weak.length?`<p class="gq">这次听错的：<span class="ipa">${weak.map(([k])=>'/'+k.replace(' / ','/ – /')+'/').join('、')}</span></p><p class="tip">点下面的喇叭对比两个音，再回到卡片里多听几遍例词。</p>`:'<p class="tip">一组都没听错，耳朵很灵！</p>'}
       <ul class="words">${rows.map(([k,v])=>{const [a,b]=k.split(' / ');return `<li><button class="spk" data-ph="${a}" aria-label="播放 ${a}">${SPK}</button><button class="spk" data-ph="${b}" aria-label="播放 ${b}">${SPK}</button><span class="w ipa">/${a}/ – /${b}/</span><span class="wi">${v.ok}/${v.n} ${v.ok===v.n?'✓':'✗'}</span></li>`}).join('')}</ul>`);
   }
   next();
