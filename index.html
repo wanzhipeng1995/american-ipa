@@ -76,6 +76,22 @@ button:focus-visible{outline:2px solid var(--vowel);outline-offset:2px}
 .opt.ok{background:var(--good);color:#fff;border-color:var(--good)}
 .opt.no{background:var(--bad);color:#fff;border-color:var(--bad)}
 .fb{min-height:1.6em;margin:10px 0 0;font-weight:500}
+.fb.ok{color:var(--good)} .fb.no{color:var(--bad)}
+.ghud{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
+.ghud b{color:var(--fg);font-size:1.1rem}
+.gbar{flex:1 1 120px;height:8px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.gbar i{display:block;height:100%;width:100%;background:var(--vowel);transition:width .1s linear}
+.gbar i.low{background:var(--bad)}
+.gq{font-weight:600;margin:14px 0 0}
+.gprompt{display:flex;justify-content:center;align-items:center;min-height:100px;margin:10px 0 14px}
+.gprompt .spk{width:76px;height:76px}.gprompt .spk svg{width:34px;height:34px}
+.gipa{font-family:var(--font-ipa);font-size:clamp(2rem,9vw,2.8rem);font-weight:600;color:var(--vowel)}
+.wopt,.iopt{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wopt .opt{font-family:var(--font-body);font-size:1.2rem}
+.iopt .opt{font-size:1.25rem;font-weight:500}
+.opt{overflow-wrap:anywhere;padding-inline:6px}
+.gscore{font-family:var(--font-display);font-size:3.4rem;font-weight:700;line-height:1.1;color:var(--vowel)}
+.gsym{font-family:var(--font-ipa);font-weight:600;min-width:2.6em}
 .btn{border:1px solid var(--fg);background:var(--fg);color:var(--bg);border-radius:8px;padding:7px 14px;font-weight:500}
 .btn.ghost{background:none;color:var(--fg);border-color:var(--line)}
 .note{margin-top:28px;color:var(--muted);font-size:13px;max-width:70ch}
@@ -97,6 +113,7 @@ button:focus-visible{outline:2px solid var(--vowel);outline-offset:2px}
     <button class="tab" data-f="cons" aria-pressed="false">辅音</button>
     <button class="tab" data-f="adv" aria-pressed="false">美音进阶</button>
     <button class="tab" data-f="quiz" aria-pressed="false">听音测验</button>
+    <button class="tab" data-f="game" aria-pressed="false">音标游戏</button>
     <span class="spacer"></span>
     <button class="chip" id="toggleAll" aria-pressed="false">展开全部例词</button>
     <label class="ctl" for="rate">语速
@@ -115,6 +132,33 @@ button:focus-visible{outline:2px solid var(--vowel);outline-offset:2px}
     </div>
     <div class="opts" id="opts"></div>
     <p class="fb" id="fb" aria-live="polite"></p>
+  </section>
+
+  <section class="quiz" id="game" hidden>
+    <div id="gStartBox">
+      <h2>音标闯关</h2>
+      <p class="tip">60 秒内答对越多越好。题型随机出现：听音标选符号、看音标选单词、听单词选音标。连续答对 3 题倍数加一，最高 ×5，答错倍数归零。</p>
+      <div class="qrow">
+        <label class="ctl" for="gRange">范围
+          <select id="gRange"><option value="all">全部音标</option><option value="v">只练元音</option><option value="c">只练辅音</option></select>
+        </label>
+        <span class="stat">最高分 <b id="gBest">0</b></span>
+      </div>
+      <div class="qrow"><button class="btn" id="gGo">开始游戏</button></div>
+    </div>
+    <div id="gPlay" hidden>
+      <div class="ghud">
+        <span class="stat">剩余 <b id="gTime">60</b> 秒</span>
+        <div class="gbar"><i id="gBar"></i></div>
+        <span class="stat">得分 <b id="gScore">0</b></span>
+        <span class="stat">倍数 <b id="gCombo">×1</b></span>
+      </div>
+      <p class="gq" id="gQ"></p>
+      <div class="gprompt" id="gPrompt"></div>
+      <div class="opts" id="gOpts"></div>
+      <p class="fb" id="gFb" aria-live="polite"></p>
+    </div>
+    <div id="gEnd" hidden></div>
   </section>
 
   <div class="grid" id="grid"></div>
@@ -204,10 +248,10 @@ function hl(w,part){
   if(i<0||!part)return w;
   return w.slice(0,i)+'<b>'+w.slice(i,i+part.length)+'</b>'+w.slice(i+part.length);
 }
-function visible(){return P.filter(p=>filter==='all'||filter==='quiz'||p.t===filter)}
+function visible(){return P.filter(p=>filter==='all'||filter==='quiz'||filter==='game'||p.t===filter)}
 function render(){
   const list=filter==='quiz'?P:visible();
-  $('#grid').hidden=filter==='quiz';
+  $('#grid').hidden=filter==='quiz'||filter==='game';
   $('#grid').innerHTML=list.map(p=>`
   <article class="card ${p.t==='cons'||p.t==='adv'?'c':'v'} ${done.has(p.s)?'done':''}" data-s="${p.s}">
     <div class="head">
@@ -243,12 +287,79 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
   filter=b.dataset.f;
   document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-pressed',x===b));
   $('#quiz').hidden=filter!=='quiz';
+  $('#game').hidden=filter!=='game'; gReset();
   render(); if(filter==='quiz')nextQ();
 });
 
 $('#toggleAll').onclick=()=>{openAll=!openAll;
   $('#toggleAll').setAttribute('aria-pressed',String(openAll));
   $('#toggleAll').textContent=openAll?'收起全部例词':'展开全部例词'; render()};
+
+// ---- 音标游戏：60 秒闯关 ----
+const G={on:false,score:0,streak:0,n:0,ok:0,end:0,timer:null,q:null,wrong:[]};
+const shuf=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+let gBest=0; try{gBest=+localStorage.getItem('ipa-best')||0}catch(e){}
+function gPool(){const r=$('#gRange').value;return P.filter(p=>p.t!=='adv'&&(r==='all'||(r==='v'?p.t!=='cons':p.t==='cons')))}
+const gMul=()=>Math.min(5,1+Math.floor(G.streak/3));
+function gHud(){$('#gScore').textContent=G.score;$('#gCombo').textContent='×'+gMul()}
+function gStop(){G.on=false;clearInterval(G.timer)}
+function gReset(){gStop();$('#gStartBox').hidden=false;$('#gPlay').hidden=true;$('#gEnd').hidden=true;$('#gBest').textContent=gBest}
+function gStart(){
+  Object.assign(G,{on:true,score:0,streak:0,n:0,ok:0,wrong:[],end:performance.now()+60000});
+  $('#gStartBox').hidden=true;$('#gEnd').hidden=true;$('#gPlay').hidden=false;
+  $('#gFb').textContent='';$('#gFb').className='fb';
+  clearInterval(G.timer);G.timer=setInterval(gTick,100);gTick();gHud();gNext();
+}
+function gTick(){
+  const left=Math.max(0,G.end-performance.now());
+  $('#gTime').textContent=Math.ceil(left/1000);$('#gBar').style.width=(left/600)+'%';
+  $('#gBar').classList.toggle('low',left<10000);
+  if(left<=0&&G.on)gOver();
+}
+function gNext(){
+  const pool=gPool(),p=pick(pool),w=pick(p.w),type=pick([1,1,2,3]);
+  const q={p,w,type};
+  if(type===1){
+    const same=shuf(pool.filter(x=>x!==p&&x.t===p.t)),rest=shuf(pool.filter(x=>x!==p&&x.t!==p.t));
+    q.ans='/'+p.s+'/';q.opts=shuf([p,...same.concat(rest).slice(0,3)]).map(x=>'/'+x.s+'/');
+    q.text='听音标，选出对应的符号';q.audio=()=>playPhoneme(p.s,$('#gSpk'));
+  }else if(type===2){
+    const ds=[];for(const y of shuf(pool.filter(x=>x!==p).flatMap(x=>x.w))){if(y[0]!==w[0]&&!ds.some(z=>z[0]===y[0]))ds.push(y);if(ds.length===3)break}
+    q.ans=w[0];q.opts=shuf([w,...ds]).map(y=>y[0]);q.text='这个音标读出来是哪个单词？';
+  }else{
+    const ds=[];for(const y of shuf(pool.flatMap(x=>x.w))){if(y[1]!==w[1]&&!ds.some(z=>z[1]===y[1]))ds.push(y);if(ds.length===3)break}
+    q.ans='/'+w[1]+'/';q.opts=shuf([w,...ds]).map(y=>'/'+y[1]+'/');q.text='听单词，选出它的音标';
+    q.audio=()=>say(w[0],$('#gSpk'));
+  }
+  G.q=q;$('#gQ').textContent=q.text;
+  $('#gPrompt').innerHTML=type===2?`<span class="gipa">/${w[1]}/</span>`:`<button class="spk" id="gSpk" data-gplay aria-label="再听一遍">${SPK}</button>`;
+  $('#gOpts').className='opts'+(type===2?' wopt':type===3?' iopt':'');
+  $('#gOpts').innerHTML=q.opts.map(o=>`<button class="opt" data-gopt="${o}">${o}</button>`).join('');
+  if(q.audio)q.audio();
+}
+function gAnswer(o){
+  if(!G.on)return;const q=G.q;G.n++;
+  if(o===q.ans){G.ok++;G.streak++;const add=10*gMul();G.score+=add;$('#gFb').className='fb ok';$('#gFb').textContent=`✓ 答对 +${add}`}
+  else{G.streak=0;G.wrong.push(q);$('#gFb').className='fb no';$('#gFb').textContent=`✗ 正确答案是 ${q.ans}　${q.w[0]} /${q.w[1]}/`}
+  gHud();gNext();
+}
+function gOver(){
+  gStop();$('#gPlay').hidden=true;$('#gEnd').hidden=false;
+  const rec=G.score>gBest&&G.score>0;if(rec){gBest=G.score;try{localStorage.setItem('ipa-best',gBest)}catch(e){}}
+  const seen=new Set(),wr=G.wrong.filter(q=>{const k=q.p.s+'|'+q.w[0];if(seen.has(k))return false;seen.add(k);return true});
+  const list=wr.length?`<p class="gq">错题回顾（点喇叭再听）</p><ul class="words">${wr.map(q=>`<li><button class="spk" data-ph="${q.p.s}" aria-label="播放音标 ${q.p.s}">${SPK}</button><span class="gsym">/${q.p.s}/</span><button class="spk" data-say="${q.w[0]}" aria-label="播放 ${q.w[0]}">${SPK}</button><span class="w">${q.w[0]}</span><span class="wi">/${q.w[1]}/</span></li>`).join('')}</ul>`:(G.n?'<p class="tip">全部答对，太棒了！</p>':'');
+  $('#gEnd').innerHTML=`<p class="gq">时间到！</p><div class="gscore">${G.score}</div>
+  <p class="tip">答了 ${G.n} 题，答对 ${G.ok} 题${G.n?`，正确率 ${Math.round(G.ok/G.n*100)}%`:''}。${rec?'新纪录！':`最高分 ${gBest}`}</p>
+  ${list}
+  <div class="qrow"><button class="btn" id="gAgain">再来一局</button><button class="btn ghost" id="gBack">换个范围</button></div>`;
+  $('#gAgain').onclick=gStart;$('#gBack').onclick=gReset;
+}
+$('#game').addEventListener('click',e=>{
+  const o=e.target.closest('[data-gopt]');if(o){gAnswer(o.dataset.gopt);return}
+  if(e.target.closest('[data-gplay]')&&G.q&&G.q.audio)G.q.audio();
+});
+$('#gGo').onclick=gStart;$('#gBest').textContent=gBest;
 
 // ---- 测验 ----
 let cur=null,ok=0,total=0,locked=false;
