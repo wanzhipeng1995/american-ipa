@@ -148,6 +148,24 @@ button:focus-visible{outline:2px solid var(--vowel);outline-offset:2px}
 .hist span.now{background:var(--vowel)}
 .hist em{position:absolute;bottom:100%;left:0;right:0;text-align:center;font-style:normal;font-size:11px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.fx-shake,.fx-bump,.fx-flash,.fx-dot{animation:none}}
+.esum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+.esum div{background:var(--bg);border-radius:10px;padding:10px 6px;text-align:center}
+.esum b{display:block;font-family:var(--font-display);font-size:1.45rem;line-height:1.2}
+.esum span{font-size:12px;color:var(--muted)}
+@media (max-width:480px){.esum{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.elist{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.erow{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg)}
+.ehead{display:flex;align-items:center;gap:10px}
+.erank{font-family:var(--font-display);font-weight:700;color:var(--muted);min-width:1.4em}
+.esym{font-family:var(--font-ipa);font-size:1.6rem;font-weight:600;min-width:2.3em}
+.erow.v .esym{color:var(--vowel)}.erow.c .esym{color:var(--cons)}
+.ebar{flex:1;min-width:40px;height:8px;border-radius:99px;background:var(--line);overflow:hidden}.ebar i{display:block;height:100%;background:var(--bad)}
+.erate{font-weight:700;color:var(--bad);min-width:2.8em;text-align:right;font-variant-numeric:tabular-nums}
+.erow .tip{margin:6px 0 0}
+.econf{margin:6px 0 0;font-size:13.5px}
+.erow details{margin-top:6px}.erow summary{cursor:pointer;color:var(--muted);font-size:13px}
+.erow .words{margin-top:6px}.erow .words li{background:var(--surface)}
+.empty{padding:24px;text-align:center;color:var(--muted);background:var(--bg);border-radius:10px;margin-top:12px}
 .btn{border:1px solid var(--fg);background:var(--fg);color:var(--bg);border-radius:8px;padding:7px 14px;font-weight:500}
 .btn.ghost{background:none;color:var(--fg);border-color:var(--line)}
 .note{margin-top:28px;color:var(--muted);font-size:13px;max-width:70ch}
@@ -170,6 +188,7 @@ button:focus-visible{outline:2px solid var(--vowel);outline-offset:2px}
     <button class="tab" data-f="adv" aria-pressed="false">美音进阶</button>
     <button class="tab" data-f="quiz" aria-pressed="false">听音测验</button>
     <button class="tab" data-f="game" aria-pressed="false">音标游戏</button>
+    <button class="tab" data-f="err" aria-pressed="false">错题库</button>
     <span class="spacer"></span>
     <button class="chip" id="toggleAll" aria-pressed="false">展开全部例词</button>
     <label class="ctl" for="rate">语速
@@ -198,6 +217,8 @@ button:focus-visible{outline:2px solid var(--vowel);outline-offset:2px}
       <div id="gBody"></div>
     </div>
   </section>
+
+  <section class="quiz" id="errbank" hidden></section>
 
   <div class="grid" id="grid"></div>
   <p class="note">音标的真人发音来自 Sounds American（soundsamerican.net），版权归原网站所有，本页仅供个人学习使用。单词读音由开源神经网络语音 Kokoro 生成。“美音进阶”里的闪音和喉塞音不是独立音标，而是 /t/ 的常见变体，一般音标表不单列。</p>
@@ -286,10 +307,10 @@ function hl(w,part){
   if(i<0||!part)return w;
   return w.slice(0,i)+'<b>'+w.slice(i,i+part.length)+'</b>'+w.slice(i+part.length);
 }
-function visible(){return P.filter(p=>filter==='all'||filter==='quiz'||filter==='game'||p.t===filter)}
+function visible(){return P.filter(p=>filter==='all'||filter==='quiz'||filter==='game'||filter==='err'||p.t===filter)}
 function render(){
   const list=filter==='quiz'?P:visible();
-  $('#grid').hidden=filter==='quiz'||filter==='game';
+  $('#grid').hidden=filter==='quiz'||filter==='game'||filter==='err';
   $('#grid').innerHTML=list.map(p=>`
   <article class="card ${p.t==='cons'||p.t==='adv'?'c':'v'} ${done.has(p.s)?'done':''}" data-s="${p.s}">
     <div class="head">
@@ -326,6 +347,7 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-pressed',x===b));
   $('#quiz').hidden=filter!=='quiz';
   $('#game').hidden=filter!=='game'; gReset();
+  $('#errbank').hidden=filter!=='err'; if(filter==='err')renderErr();
   render(); if(filter==='quiz')nextQ();
 });
 
@@ -345,7 +367,7 @@ const GAMES={
   ear:{ico:'👂',name:'耳朵挑战',desc:'ship 还是 sheep？light 还是 right？专练中国人最容易混的近音词，结束告诉你哪组最弱。'}
 };
 const MP=[["i", "ɪ", [["sheep", "ʃip", "绵羊", "ship", "ʃɪp", "船"], ["seat", "sit", "座位", "sit", "sɪt", "坐"], ["feel", "fil", "感觉", "fill", "fɪl", "填满"], ["heat", "hit", "热量", "hit", "hɪt", "打"]]], ["ɛ", "æ", [["bed", "bɛd", "床", "bad", "bæd", "坏的"], ["pen", "pɛn", "钢笔", "pan", "pæn", "平底锅"], ["men", "mɛn", "男人们", "man", "mæn", "男人"], ["said", "sɛd", "说了", "sad", "sæd", "难过的"]]], ["æ", "ʌ", [["cat", "kæt", "猫", "cut", "kʌt", "切"], ["hat", "hæt", "帽子", "hut", "hʌt", "小屋"], ["bag", "bæɡ", "包", "bug", "bʌɡ", "虫子"], ["cap", "kæp", "帽子", "cup", "kʌp", "杯子"]]], ["ɑ", "ʌ", [["not", "nɑt", "不", "nut", "nʌt", "坚果"], ["cop", "kɑp", "警察", "cup", "kʌp", "杯子"], ["lock", "lɑk", "锁", "luck", "lʌk", "运气"]]], ["u", "ʊ", [["pool", "pul", "水池", "pull", "pʊl", "拉"], ["fool", "ful", "傻瓜", "full", "fʊl", "满的"], ["Luke", "luk", "卢克", "look", "lʊk", "看"]]], ["eɪ", "ɛ", [["late", "leɪt", "晚的", "let", "lɛt", "让"], ["pain", "peɪn", "疼痛", "pen", "pɛn", "钢笔"], ["taste", "teɪst", "味道", "test", "tɛst", "测试"]]], ["θ", "s", [["think", "θɪŋk", "想", "sink", "sɪŋk", "水槽"], ["thick", "θɪk", "厚的", "sick", "sɪk", "生病的"], ["mouth", "maʊθ", "嘴", "mouse", "maʊs", "老鼠"], ["thing", "θɪŋ", "东西", "sing", "sɪŋ", "唱歌"]]], ["ð", "d", [["they", "ðeɪ", "他们", "day", "deɪ", "白天"], ["though", "ðoʊ", "虽然", "dough", "doʊ", "面团"], ["then", "ðɛn", "然后", "den", "dɛn", "窝"]]], ["v", "w", [["vest", "vɛst", "背心", "west", "wɛst", "西方"], ["vine", "vaɪn", "藤", "wine", "waɪn", "葡萄酒"], ["very", "ˈvɛri", "非常", "wary", "ˈwɛri", "谨慎的"]]], ["l", "r", [["light", "laɪt", "光", "right", "raɪt", "对的"], ["long", "lɔŋ", "长的", "wrong", "rɔŋ", "错的"], ["fly", "flaɪ", "飞", "fry", "fraɪ", "油炸"], ["glass", "ɡlæs", "玻璃", "grass", "ɡræs", "草"]]], ["l", "n", [["light", "laɪt", "光", "night", "naɪt", "夜晚"], ["low", "loʊ", "低的", "no", "noʊ", "不"], ["line", "laɪn", "线", "nine", "naɪn", "九"]]], ["n", "ŋ", [["thin", "θɪn", "瘦的", "thing", "θɪŋ", "东西"], ["sin", "sɪn", "罪", "sing", "sɪŋ", "唱歌"], ["ban", "bæn", "禁止", "bang", "bæŋ", "砰"]]], ["s", "ʃ", [["see", "si", "看见", "she", "ʃi", "她"], ["sue", "su", "起诉", "shoe", "ʃu", "鞋"], ["save", "seɪv", "保存", "shave", "ʃeɪv", "刮胡子"]]]];
-let GA=null; // 当前游戏的清理函数
+let GA=null,gFocus=null; // 当前游戏的清理函数；专练音标列表
 // ---- 成绩记录 ----
 const rec=k=>lsJ('ipa-g2-'+k,{best:0,plays:0,last:[]});
 // ---- 每局不重样：优先出上一局（及更早）没出过的题 ----
@@ -383,15 +405,15 @@ function streakFx(S){if([3,5,10,15,20].includes(S.streak))toast(S.streak+' 连�
 function missFx(S,el){S.streak=0;shake(el);const st=$('#gStage');st.classList.remove('fx-flash');void st.offsetWidth;st.classList.add('fx-flash')}
 
 function gHome(){
-  if(GA){GA();GA=null}
+  if(GA){GA();GA=null}gFocus=null;
   $('#gStage').hidden=true;$('#gHub').hidden=false;
   $('#gHub').innerHTML=Object.entries(GAMES).map(([k,g])=>{const r=rec(k);
     return `<button class="gcard" data-game="${k}"><span class="ico" aria-hidden="true">${g.ico}</span><h3>${g.name}</h3><p>${g.desc}</p><span class="stat">${r.plays?`🏆 最高分 <b>${r.best}</b> · 玩过 ${r.plays} 局`:'还没玩过'}</span></button>`}).join('');
 }
 function gReset(){gHome()}
-function gOpen(k){
-  if(GA){GA();GA=null}
-  $('#gHub').hidden=true;$('#gStage').hidden=false;$('#gTitle').textContent=GAMES[k].ico+' '+GAMES[k].name;
+function gOpen(k,focus){
+  if(GA){GA();GA=null}if(focus!==undefined)gFocus=k==='bubble'&&focus&&focus.length?focus:null;
+  $('#gHub').hidden=true;$('#gStage').hidden=false;$('#gTitle').textContent=GAMES[k].ico+' '+GAMES[k].name+(k==='bubble'&&gFocus?'（专练）':'');
   $('#gBody').innerHTML='';$('#gHud').innerHTML='';
   ({bubble:bubbleGame,build:buildGame,ear:earGame})[k]();
   $('#gStage').scrollIntoView({block:'start',behavior:'smooth'});
@@ -413,10 +435,10 @@ function gFinish(S,html,extra){
 function bubbleGame(){
   const S=Object.assign(newScore('bubble'),{hearts:3,dur:8000,round:null,raf:0,paused:true,miss:[],used:[],deck:[]});
   $('#gHud').innerHTML=`<span class="stat">生命 <b id="bH">❤❤❤</b></span>${hudScore(S)}<span class="stat">连击 <b id="bC">0</b></span><button class="btn ghost sm" id="bRe">🔊 再听</button>`;
-  $('#gBody').innerHTML=`<div class="field" id="bF"><div class="fmsg" id="bM"><p>泡泡升起时会播放一个音标的发音，在它飘走之前戳破正确的那个泡泡。连击越多，每个泡泡分越高。</p><button class="btn" id="bGo">开始</button></div></div>`;
+  $('#gBody').innerHTML=`<div class="field" id="bF"><div class="fmsg" id="bM"><p>泡泡升起时会播放一个音标的发音，在它飘走之前戳破正确的那个泡泡。连击越多，每个泡泡分越高。</p>${gFocus?`<p class="tip">专练错题库里最弱的音：<span class="ipa">${gFocus.map(x=>'/'+x+'/').join(' ')}</span></p>`:''}<button class="btn" id="bGo">开始</button></div></div>`;
   const F=$('#bF');
   function hud(){$('#bH').textContent='❤'.repeat(S.hearts)+'♡'.repeat(3-S.hearts);$('#bC').textContent=S.streak}
-  function nextTarget(){if(!S.deck.length)S.deck=freshOrder('bubble',BASE,p=>p.s);let p=S.deck.shift();if(S.round&&p===S.round.p&&S.deck.length){S.deck.push(p);p=S.deck.shift()}S.used.push(p.s);return p}
+  function nextTarget(){if(!S.deck.length)S.deck=gFocus?shuf(gFocus.map(x=>PS[x]).filter(Boolean)):freshOrder('bubble',BASE,p=>p.s);let p=S.deck.shift();if(S.round&&p===S.round.p&&S.deck.length){S.deck.push(p);p=S.deck.shift()}S.used.push(p.s);return p}
   function spawn(){
     F.querySelectorAll('.bub').forEach(b=>{if(!b.classList.contains('pop'))b.remove()});
     const p=nextTarget(),same=shuf(BASE.filter(x=>x!==p&&x.t===p.t)),rest=shuf(BASE.filter(x=>x!==p&&x.t!==p.t));
@@ -438,7 +460,7 @@ function bubbleGame(){
   }
   function fail(tapped){
     S.paused=true;clearInterval(S.raf);S.hearts--;missFx(S,F);hud();
-    const R=S.round;S.miss.push(R.p);
+    const R=S.round;S.miss.push(R.p);eRec(R.p.s,false,'bubble',tapped&&tapped.dataset.s);
     R.bs.forEach(b=>{if(b.el.dataset.s===R.p.s)b.el.classList.add('ans');else if(tapped&&b.el===tapped)b.el.classList.add('bad')});
     const cmp=tapped?`<p>你戳的是 <b class="ipa">/${tapped.dataset.s}/</b> <button class="spk sm" data-ph="${tapped.dataset.s}" aria-label="播放">${SPK}</button>，刚才播放的是 <b class="ipa">/${R.p.s}/</b> <button class="spk sm" data-ph="${R.p.s}" aria-label="播放">${SPK}</button></p>`
       :`<p>泡泡飘走了！刚才播放的是 <b class="ipa">/${R.p.s}/</b> <button class="spk sm" data-ph="${R.p.s}" aria-label="播放">${SPK}</button></p>`;
@@ -450,13 +472,13 @@ function bubbleGame(){
     if(e.target.closest('#bGo')){go();return}
     if(e.target.closest('#bEnd')){end();return}
     const b=e.target.closest('.bub');if(!b||S.paused||b.classList.contains('pop'))return;
-    if(b.dataset.s===S.round.p.s){S.streak++;addScore(S,10+Math.min(S.streak-1,10)*2,b);burst(b,getComputedStyle(b).color);streakFx(S);
+    if(b.dataset.s===S.round.p.s){eRec(b.dataset.s,true,'bubble');S.streak++;addScore(S,10+Math.min(S.streak-1,10)*2,b);burst(b,getComputedStyle(b).color);streakFx(S);
       S.dur=Math.max(3200,S.dur*0.94);hud();b.classList.add('pop');setTimeout(()=>b.remove(),300);spawn()}
     else fail(b);
   });
   $('#bRe').onclick=()=>{if(S.round&&!S.paused)playPhoneme(S.round.p.s,null)};
   function end(){
-    markUsed('bubble',S.used,BASE.length);
+    if(!gFocus)markUsed('bubble',S.used,BASE.length);
     const seen=new Set(),m=S.miss.filter(p=>!seen.has(p.s)&&seen.add(p.s));
     gFinish(S,m.length?`<p class="gq">这几个音要多听听</p><div class="chips">${m.map(p=>`<button class="spk chipspk" data-ph="${p.s}">${SPK}<span class="ipa">/${p.s}/</span></button>`).join('')}</div>`:'',`戳破 ${S.used.length-S.miss.length} 个泡泡。`);
   }
@@ -477,7 +499,7 @@ function buildGame(){
   $('#gHud').innerHTML=`<span class="stat">第 <b id="kN">1</b>/8 个</span>${hudScore(S)}<span class="stat">连对 <b id="kC">0</b></span>`;
   function next(){
     if(S.i>=qs.length){end();return}
-    const q=qs[S.i];S.q=q;S.err=0;S.hint=0;$('#kN').textContent=S.i+1;
+    const q=qs[S.i];S.q=q;S.err=0;S.hint=0;S.bad=new Set();S.conf={};$('#kN').textContent=S.i+1;
     const pool=new Set(q.t);const ds=shuf([...new Set(q.t.flatMap(x=>CONF[x]||[]))].filter(x=>!pool.has(x)&&AUDIO[x])).slice(0,q.t.length>4?3:2);
     S.tiles=shuf([...q.t,...ds]).map((s,id)=>({s,id,used:false}));S.slots=q.t.map(()=>null);
     $('#gBody').innerHTML=`<div class="bq"><button class="spk big" id="kSay" data-say="${q.w[0]}" aria-label="播放 ${q.w[0]}">${SPK}</button><div><div class="bw">${q.w[0]}</div><div class="tip">${q.w[2]}</div></div></div>
@@ -493,13 +515,14 @@ function buildGame(){
     if(S.slots.some(x=>!x))return;
     const ok=S.slots.every((t,i)=>t.s===S.q.t[i]);
     if(ok){
+      S.q.t.forEach((t,i)=>eRec(t,!S.bad.has(i),'build',S.conf[i]));
       const perfect=S.err+S.hint===0;S.streak=perfect?S.streak+1:0;$('#kC').textContent=S.streak;
       const pts=Math.max(2,10-3*S.err-4*S.hint)+(perfect?Math.min(S.streak-1,5)*2:0);S.log.push({q:S.q,ok:perfect});
       S.slots.forEach(t=>t.fix=true);draw();addScore(S,pts,$('#kSl'));burst($('#kSl'));if(perfect)streakFx(S);
       $('#kFb').className='fb ok';$('#kFb').innerHTML=`${perfect?'✓ 一次拼对':'✓ 拼对了'} +${pts}　<span class="ipa">/${S.q.w[1]}/</span>`;
       $('#kHint').remove();$('#kSkip').textContent=S.i+1<qs.length?'下一个':'看成绩';$('#kSkip').className='btn';$('#kSkip').id='kNext';
     }else{
-      S.err++;S.slots.forEach((t,i)=>{if(t.s!==S.q.t[i])t.bad=true});draw();missFx(S,$('#kSl'));$('#kC').textContent=0;
+      S.err++;S.slots.forEach((t,i)=>{if(t.s!==S.q.t[i]){t.bad=true;S.bad.add(i);S.conf[i]=t.s}});draw();missFx(S,$('#kSl'));$('#kC').textContent=0;
       $('#kFb').className='fb no';$('#kFb').textContent='红色的位置不对，已经退回，再试试（可以点喇叭再听）';
       setTimeout(()=>{S.slots.forEach((t,i)=>{if(t&&t.bad){S.tiles.find(x=>x.id===t.id).used=false;S.slots[i]=null}});draw()},700);
     }
@@ -511,7 +534,7 @@ function buildGame(){
     if(e.target.closest('#kHint')){
       S.slots.forEach((t,j)=>{if(t&&!t.fix){S.tiles[t.id].used=false;S.slots[j]=null}});
       const i=S.slots.findIndex(t=>!t);if(i<0)return;const t=S.tiles.find(x=>!x.used&&x.s===S.q.t[i]);
-      t.used=true;S.slots[i]={s:t.s,id:t.id,fix:true};S.hint++;playPhoneme(t.s,null);draw();check();return}
+      t.used=true;S.slots[i]={s:t.s,id:t.id,fix:true};S.hint++;S.bad.add(i);playPhoneme(t.s,null);draw();check();return}
     if(e.target.closest('#kSkip')){S.log.push({q:S.q,ok:false,skip:true});S.streak=0;$('#kC').textContent=0;S.i++;next();return}
     if(e.target.closest('#kNext')){S.i++;next();return}
   };
@@ -548,7 +571,7 @@ function earGame(){
     if(e.target.closest('#eSay')){say(target(q)[0],$('#eSay'));return}
     const b=e.target.closest('[data-pick]');
     if(b&&!S.done){S.done=true;const ok=+b.dataset.pick===q.hit,key=q.a+' / '+q.b;
-      const st=S.stat[key]||(S.stat[key]={ok:0,n:0});st.n++;
+      const st=S.stat[key]||(S.stat[key]={ok:0,n:0});st.n++;eRec(q.hit?q.b:q.a,ok,'ear',q.hit?q.a:q.b);
       document.querySelectorAll('.popt').forEach((x,i)=>x.classList.add(i===q.hit?'ok':(x===b?'no':'dim')));
       if(ok){st.ok++;S.ok++;S.streak++;addScore(S,10+Math.min(S.streak-1,5)*2,b);burst(b);streakFx(S)}else missFx(S,b);
       $('#eC').textContent=S.streak;
@@ -568,11 +591,47 @@ function earGame(){
   GA=()=>{$('#gBody').onclick=null};
 }
 $('#game').addEventListener('click',e=>{
-  const c=e.target.closest('[data-game]');if(c){gOpen(c.dataset.game);return}
+  const c=e.target.closest('[data-game]');if(c){gOpen(c.dataset.game,null);return}
   const a=e.target.closest('[data-again]');if(a){gOpen(a.dataset.again);return}
   if(e.target.closest('[data-home]'))gHome();
 });
 gHome();
+// ---- 错题库：汇总听音测验和三个游戏里每个音标的对错 ----
+const SRC={quiz:'听音测验',bubble:'泡泡救援',build:'拼拼看',ear:'耳朵挑战'};
+const PS=Object.fromEntries(P.map(p=>[p.s,p]));
+function eLoad(){return lsJ('ipa-err',{})}
+function eRec(sym,ok,src,conf){
+  if(!sym||!PS[sym])return;const d=eLoad();const r=d[sym]||(d[sym]={n:0,w:0,src:{},conf:{},last:0});
+  r.n++;if(!ok){r.w++;r.src[src]=(r.src[src]||0)+1;r.last=Date.now();if(conf&&conf!==sym&&PS[conf])r.conf[conf]=(r.conf[conf]||0)+1}
+  lsSet('ipa-err',d);
+}
+const weakScore=r=>(r.w+0.5)/(r.n+2); // 平滑过的错误率：错 1/1 不会排在错 8/10 前面
+function weakList(){return Object.entries(eLoad()).filter(([s,r])=>r.w>0&&PS[s]).sort((a,b)=>weakScore(b[1])-weakScore(a[1])||b[1].w-a[1].w)}
+function renderErr(){
+  const d=eLoad(),all=Object.values(d),N=all.reduce((a,r)=>a+r.n,0),Wn=all.reduce((a,r)=>a+r.w,0),L=weakList();
+  const untested=BASE.filter(p=>!d[p.s]).length;
+  let h=`<h2>我的错题库</h2><p class="tip">听音测验和三个游戏里每答一次，都会记到对应的音标上。按错误率排序，越靠前越薄弱。</p>`;
+  if(!N){h+=`<div class="empty">还没有记录。去「听音测验」或「音标游戏」玩几局，这里就会列出你最容易错的音标。</div>`}
+  else{
+    h+=`<div class="esum"><div><b>${N}</b><span>累计作答</span></div><div><b>${Math.round((N-Wn)/N*100)}%</b><span>总正确率</span></div><div><b>${L.length}</b><span>错过的音标</span></div><div><b>${untested}</b><span>还没练到</span></div></div>`;
+    if(L.length){
+      h+=`<div class="qrow"><button class="btn" id="eDrill">🎈 用泡泡专练最弱的 ${Math.min(8,L.length)} 个音</button></div><ol class="elist">`+L.map(([s,r],i)=>{
+        const p=PS[s],rate=Math.round(r.w/r.n*100),conf=Object.entries(r.conf).sort((a,b)=>b[1]-a[1]).slice(0,3);
+        const src=Object.entries(r.src).map(([k,v])=>`${SRC[k]||k} ${v}`).join(' · ');
+        return `<li class="erow ${p.t==='cons'?'c':'v'}"><div class="ehead"><span class="erank">${i+1}</span><button class="spk" data-ph="${s}" aria-label="播放 ${s}">${SPK}</button><span class="esym">/${s}/</span>
+          <div class="ebar"><i style="width:${rate}%"></i></div><span class="erate">${rate}%</span></div>
+          <p class="tip">错 ${r.w} 次 / 共 ${r.n} 次${src?'　错在：'+src:''}</p>
+          ${conf.length?`<p class="econf">常和 ${conf.map(([c,v])=>`<button class="spk sm" data-ph="${c}" aria-label="播放 ${c}">${SPK}</button><b class="ipa">/${c}/</b> 混（${v} 次）`).join('，')}</p>`:''}
+          <details><summary>口型要领和例词</summary><p class="tip">${p.tip}</p><ul class="words">${p.w.map(w=>`<li><button class="spk" data-say="${w[0]}" aria-label="播放 ${w[0]}">${SPK}</button><span class="w">${w[0]}</span><span class="wi">/${w[1]}/　${w[2]}</span></li>`).join('')}</ul></details></li>`}).join('')+`</ol>`;
+    }else h+='<p class="tip">目前还没有错过的音标，继续保持！</p>';
+    h+=`<div class="qrow"><button class="btn ghost sm" id="eClear">清空错题库</button></div>`;
+  }
+  $('#errbank').innerHTML=h;
+}
+$('#errbank').addEventListener('click',e=>{
+  if(e.target.closest('#eClear')){if(confirm('确定清空全部错题记录吗？游戏最高分不受影响。')){lsSet('ipa-err',{});renderErr()}return}
+  if(e.target.closest('#eDrill')){const f=weakList().slice(0,8).map(([s])=>s);document.querySelector('.tab[data-f="game"]').click();gOpen('bubble',f)}
+});
 // ---- 测验 ----
 let cur=null,ok=0,total=0,locked=false;
 function nextQ(){
@@ -594,6 +653,7 @@ $('#opts').onclick=e=>{
   locked=true;total++;
   const right=b.dataset.o===cur.p.s;
   if(right)ok++;
+  eRec(cur.p.s,right,'quiz',b.dataset.o);
   b.classList.add(right?'ok':'no');
   if(!right)[...document.querySelectorAll('.opt')].find(x=>x.dataset.o===cur.p.s).classList.add('ok');
   $('#fb').textContent=(right?'答对了！':'再试试。')+` ${cur.w[0]} /${cur.w[1]}/ ${cur.w[2]}，重点音是 /${cur.p.s}/`;
