@@ -315,7 +315,7 @@ const lsGet=k=>{try{return +localStorage.getItem(k)||0}catch(e){return 0}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const BASE=P.filter(p=>p.t!=='adv');
 const GAMES={
-  bubble:{ico:'🫧',name:'泡泡救援',desc:'听到哪个音，就戳破对应的音标泡泡。泡泡会越飘越快，漏掉或戳错扣一颗心。'},
+  bubble:{ico:'🎈',name:'泡泡救援',desc:'听到哪个音，就戳破对应的音标泡泡。泡泡会越飘越快，漏掉或戳错扣一颗心。'},
   build:{ico:'🧩',name:'音标拼拼看',desc:'听单词，用音标积木把它拼出来。点积木能听到这个音，练的是“自己写出音标”。'},
   ear:{ico:'👂',name:'耳朵挑战',desc:'ship 还是 sheep？light 还是 right？专练中国人最容易混的近音词，结束告诉你哪组最弱。'}
 };
@@ -358,18 +358,17 @@ function bubbleGame(){
       return {el:b,delay:Math.random()*0.18,wob:Math.random()*6.28}});
     S.round={p,bs,t0:performance.now(),H,sz};
     playPhoneme(p.s,null);
-    cancelAnimationFrame(S.raf);S.raf=requestAnimationFrame(tick);
+    clearInterval(S.raf);S.raf=setInterval(()=>tick(performance.now()),30);tick(performance.now());
   }
   function tick(now){
     if(S.paused||!S.round)return;const R=S.round;let escaped=false;
     for(const b of R.bs){const k=Math.max(0,(now-R.t0)/S.dur-b.delay);const y=R.H-(R.H+R.sz)*k;
       b.el.style.transform=`translate(${Math.sin(now/600+b.wob)*6}px,${y}px)`;
       if(b.el.dataset.s===R.p.s&&y<-R.sz)escaped=true}
-    if(escaped){fail(null);return}
-    S.raf=requestAnimationFrame(tick);
+    if(escaped)fail(null);
   }
   function fail(tapped){
-    S.paused=true;cancelAnimationFrame(S.raf);S.hearts--;S.combo=0;hud();
+    S.paused=true;clearInterval(S.raf);S.hearts--;S.combo=0;hud();
     const R=S.round;S.miss.push(R.p);
     R.bs.forEach(b=>{if(b.el.dataset.s===R.p.s)b.el.classList.add('ans');else if(tapped&&b.el===tapped)b.el.classList.add('bad')});
     const cmp=tapped?`<p>你戳的是 <b class="ipa">/${tapped.dataset.s}/</b> <button class="spk sm" data-ph="${tapped.dataset.s}" aria-label="播放">${SPK}</button>，刚才播放的是 <b class="ipa">/${R.p.s}/</b> <button class="spk sm" data-ph="${R.p.s}" aria-label="播放">${SPK}</button></p>`
@@ -392,7 +391,7 @@ function bubbleGame(){
     gFinish('bubble',S.score,m.length?`<p class="gq">这几个音要多听听</p><div class="chips">${m.map(p=>`<button class="spk chipspk" data-ph="${p.s}">${SPK}<span class="ipa">/${p.s}/</span></button>`).join('')}</div>`:'');
   }
   hud();
-  GA=()=>{S.paused=true;cancelAnimationFrame(S.raf)};
+  GA=()=>{S.paused=true;clearInterval(S.raf)};
 }
 
 // 2. 音标拼拼看
