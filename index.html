@@ -34,13 +34,14 @@ h1{font-family:var(--font-display);font-size:clamp(1.6rem,4vw,2.2rem);margin:0 0
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--vowel);outline-offset:2px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:18px}
-.tab{border:1px solid var(--line);background:var(--surface);padding:7px 14px;border-radius:999px;font-weight:500}
+.tab,.chip{border:1px solid var(--line);background:var(--surface);padding:7px 14px;border-radius:999px;font-weight:500}
+.chip[aria-pressed="true"]{border-color:var(--fg)}
 .tab[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .spacer{flex:1}
 .stat{color:var(--muted);font-size:13px}
 .ctl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
 .ctl select{font:inherit;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:4px 6px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-items:start}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .card.done{border-color:var(--good)}
 .head{display:flex;align-items:center;gap:12px}
@@ -61,7 +62,10 @@ button:focus-visible{outline:2px solid var(--vowel);outline-offset:2px}
 .wi{font-family:var(--font-ipa);color:var(--muted);font-size:13.5px;flex:1;min-width:0;overflow-wrap:anywhere}
 .zh{color:var(--muted);font-size:13px;white-space:nowrap}
 .words .spk{width:32px;height:32px}.words .spk svg{width:16px;height:16px}
-.mark{align-self:flex-start;border:1px solid var(--line);background:none;border-radius:8px;padding:4px 10px;font-size:13px;color:var(--muted)}
+.foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.more{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:4px 10px;font-size:13px}
+.more[aria-expanded="true"]{border-color:var(--fg)}
+.mark{border:1px solid var(--line);background:none;border-radius:8px;padding:4px 10px;font-size:13px;color:var(--muted)}
 .card.done .mark{background:var(--good);border-color:var(--good);color:#fff}
 .quiz{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}
 .quiz h2{font-family:var(--font-display);font-size:1.1rem;margin:0 0 4px}
@@ -94,6 +98,7 @@ button:focus-visible{outline:2px solid var(--vowel);outline-offset:2px}
     <button class="tab" data-f="adv" aria-pressed="false">美音进阶</button>
     <button class="tab" data-f="quiz" aria-pressed="false">听音测验</button>
     <span class="spacer"></span>
+    <button class="chip" id="toggleAll" aria-pressed="false">展开全部例词</button>
     <label class="ctl" for="rate">语速
       <select id="rate"><option value="0.7">慢</option><option value="0.85" selected>正常偏慢</option><option value="1">正常</option></select>
     </label>
@@ -171,7 +176,7 @@ const P=[
 ];
 const KIND={mono:'单元音',diph:'双元音',rvow:'r 化元音',cons:'辅音',adv:'美音进阶'};
 const $=s=>document.querySelector(s);
-let filter='all', done=new Set();
+let filter='all', done=new Set(), openAll=false;
 try{done=new Set(JSON.parse(localStorage.getItem('ipa-done')||'[]'))}catch(e){}
 const save=()=>{try{localStorage.setItem('ipa-done',JSON.stringify([...done]))}catch(e){}};
 
@@ -210,10 +215,11 @@ function render(){
       <button class="spk big" data-ph="${p.s}" aria-label="播放音标 ${p.s} 的发音">${SPK}</button>
     </div>
     <p class="tip">${p.tip}</p>
-    <ul class="words">${p.w.map(w=>`<li>
+    <ul class="words"${openAll?'':' hidden'}>${p.w.map(w=>`<li>
       <button class="spk" data-say="${w[0]}" aria-label="播放 ${w[0]}">${SPK}</button>
       <span class="w">${hl(w[0],w[3])}</span><span class="wi">/${w[1]}/</span><span class="zh">${w[2]}</span></li>`).join('')}</ul>
-    <button class="mark" data-mark="${p.s}">${done.has(p.s)?'✓ 已掌握':'标记为已掌握'}</button>
+    <div class="foot"><button class="more" data-more aria-expanded="${openAll}">${openAll?'收起例词 ▴':'展开例词 ▾'}</button>
+    <button class="mark" data-mark="${p.s}">${done.has(p.s)?'✓ 已掌握':'标记为已掌握'}</button></div>
   </article>`).join('');
   stat();
 }
@@ -226,6 +232,9 @@ document.addEventListener('click',e=>{
   if(ph){playPhoneme(ph.dataset.ph,ph);return}
   const sp=e.target.closest('[data-say]');
   if(sp){say(sp.dataset.say,sp);return}
+  const mo=e.target.closest('[data-more]');
+  if(mo){const ul=mo.closest('.card').querySelector('.words');ul.hidden=!ul.hidden;
+    mo.setAttribute('aria-expanded',String(!ul.hidden));mo.textContent=ul.hidden?'展开例词 ▾':'收起例词 ▴';return}
   const mk=e.target.closest('[data-mark]');
   if(mk){const s=mk.dataset.mark;done.has(s)?done.delete(s):done.add(s);save();
     const c=mk.closest('.card');c.classList.toggle('done',done.has(s));mk.textContent=done.has(s)?'✓ 已掌握':'标记为已掌握';stat()}
@@ -236,6 +245,10 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
   $('#quiz').hidden=filter!=='quiz';
   render(); if(filter==='quiz')nextQ();
 });
+
+$('#toggleAll').onclick=()=>{openAll=!openAll;
+  $('#toggleAll').setAttribute('aria-pressed',String(openAll));
+  $('#toggleAll').textContent=openAll?'收起全部例词':'展开全部例词'; render()};
 
 // ---- 测验 ----
 let cur=null,ok=0,total=0,locked=false;
